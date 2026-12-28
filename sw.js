@@ -1,6 +1,6 @@
 /* Biblioteca · service worker: guarda la app para abrirla sin señal. Los datos van siempre a la planilla.
    Al publicar cambios, sube la versión. Solo borra copias propias: Hogar, Gastos y Patrimonio comparten este dominio. */
-const PRE = 'biblioteca-', CACHE = PRE + '3.0.0';
+const PRE = 'biblioteca-', CACHE = PRE + '3.2.0';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const FUENTES = ['fonts/literata-latin-wght-normal.woff2', 'fonts/atkinson-hyperlegible-latin-400-normal.woff2', 'fonts/atkinson-hyperlegible-latin-700-normal.woff2', 'fonts/onest-latin-wght-normal.woff2'];
 self.addEventListener('install', e => {

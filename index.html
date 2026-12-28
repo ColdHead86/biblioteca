@@ -396,6 +396,14 @@ button:disabled{opacity:.4;cursor:default}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 .goal span{right:auto;left:0}
+
+.anios{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:6px}
+.anios button{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--raise);color:inherit;font-size:16px;font-variant-numeric:tabular-nums;padding:0}
+.anios button.on{background:var(--cloth);border-color:var(--cloth);color:var(--cloth-ink);font-weight:700}
+.cuando{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:var(--raise);color:inherit;border-radius:14px;padding:12px 16px;margin:12px 0;min-height:60px}
+.cuando span{font-size:13.5px;color:var(--muted)}
+.cuando b{display:block;font-size:17px;color:var(--ink)}
+.cuando em{font-style:normal;font-weight:700;color:var(--cloth-text)}
 </style>
 </head>
 <body>
@@ -444,7 +452,7 @@ const pd = s => { const [y, m, d] = String(s).split('-').map(Number); return new
 const addD = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return iso(d); };
 const dow = s => (pd(s).getDay() + 6) % 7;
 const monday = s => addD(s, -dow(s));
-const VERSION = '3.0.0';
+const VERSION = '3.2.0';
 // El día de lectura termina a las 4:00: leer a las 00:30 cuenta para la noche anterior.
 const CORTE = '04:00';
 const calHoy = () => iso(new Date());
@@ -638,7 +646,7 @@ function renderLibros() {
     body = G.map(g => { const r = rows.filter(b => (b.matriz || '') === g).sort((a, b) => a.titulo.localeCompare(b.titulo, 'es')); return r.length ? '<li class="grp">' + (g || 'Sin clasificar') + ' · ' + r.length + '</li>' + r.map(b => li(b)).join('') : ''; }).join('');
   } else if (!q && ui.fil === 'leidos') {
     const ys = [...new Set(rows.map(b => String(b.anio_leido || '')))].sort().reverse();
-    body = ys.map(y => { const r = rows.filter(b => String(b.anio_leido || '') === y).sort((a, b) => (+b.valoracion || 0) - (+a.valoracion || 0) || String(b.fin || '').localeCompare(String(a.fin || ''))); return '<li class="grp">' + (y || 'Sin año') + ' · ' + r.length + '</li>' + r.map(b => li(b)).join(''); }).join('');
+    body = '<li style="padding:10px 0 0;border:0;list-style:none"><button class="btn s w" data-a="al-dia" data-m="anio">Corregir años de lectura</button></li>' + ys.map(y => { const r = rows.filter(b => String(b.anio_leido || '') === y).sort((a, b) => (+b.valoracion || 0) - (+a.valoracion || 0) || String(b.fin || '').localeCompare(String(a.fin || ''))); return '<li class="grp">' + (y || 'Sin año o de hace mucho') + ' · ' + r.length + '</li>' + r.map(b => li(b)).join(''); }).join('');
   } else if (!q && ui.fil === 'cola') {
     body = rows.map((b, i) => li(b, '<span style="display:flex;flex-direction:column"><button class="ib" style="height:34px" data-a="cola-up" data-id="' + esc(b.id) + '" aria-label="Subir"' + (i ? '' : ' disabled') + '>' + ICON.up + '</button><button class="ib" style="height:34px" data-a="cola-down" data-id="' + esc(b.id) + '" aria-label="Bajar"' + (i < rows.length - 1 ? '' : ' disabled') + '>' + ICON.down + '</button></span>')).join('');
   } else {
@@ -726,9 +734,10 @@ const opt = (arr, v, blank) => (blank != null ? '<option value="">' + blank + '<
 /* ---- cierre de un libro ---- */
 function sheetCierre(id, fecha) {
   const b = book(id); if (!b) return;
+  const ya = b.estado === 'Leído';
   const st = { val: +b.valoracion || 0, imp: +b.impacto_real || 0, rel: b.releer || '' };
   const nAnio = S.libros.filter(x => x.estado === 'Leído' && x.id !== id && String(x.anio_leido) === String((fecha || today()).slice(0, 4))).length + 1;
-  const body = '<div class="celebr"><div class="big">' + nAnio + '</div><div class="muted">' + (nAnio === 1 ? 'libro' : 'libros') + ' terminados en ' + esc((fecha || today()).slice(0, 4)) + '</div></div>' +
+  const body = (ya ? '' : '<div class="celebr"><div class="big">' + nAnio + '</div><div class="muted">' + (nAnio === 1 ? 'libro' : 'libros') + ' terminados en ' + esc((fecha || today()).slice(0, 4)) + '</div></div>') +
     '<p class="bk-t" style="text-align:center">' + esc(b.titulo) + '</p>' +
     '<div class="f"><span class="lb">Tu valoración</span><div class="starpick" id="cVal">' + [1, 2, 3, 4, 5].map(n => '<button data-n="' + n + '" aria-label="' + n + ' estrellas">★</button>').join('') + '</div></div>' +
     '<div class="f"><span class="lb">Impacto real en tu vida (1–10)</span><div class="scale" id="cImp">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => '<button data-n="' + n + '">' + n + '</button>').join('') + '</div></div>' +
@@ -736,9 +745,9 @@ function sheetCierre(id, fecha) {
     '<div class="f"><label for="cIdea">La idea que te llevas</label><textarea id="cIdea" placeholder="En una o dos frases"></textarea></div>' +
     '<div class="f"><label for="cAcc">Qué harás distinto, y cuándo</label><textarea id="cAcc" placeholder="Concreta y comprobable: «desde el lunes…»"></textarea></div>' +
     '<div class="f"><label for="cFr">Una frase <span class="muted" style="font-weight:400">· opcional</span></label><input id="cFr"></div>' +
-    '<div class="f"><label for="cFin">Fecha de término</label><input id="cFin" type="date" value="' + esc(fecha || today()) + '" max="' + today() + '"></div>' +
-    '<button class="btn w" id="cSave">Guardar cierre</button>';
-  openSheet('Terminaste un libro', body, sh => {
+    (ya ? '<div class="f"><label for="cA">Cuándo lo leí</label><select id="cA">' + optAnios(b) + '</select></div>' : '<div class="f"><label for="cFin">Fecha de término</label><input id="cFin" type="date" value="' + esc(fecha || today()) + '" max="' + calHoy() + '"></div>') +
+    '<button class="btn w" id="cSave">' + (ya ? 'Guardar' : 'Guardar cierre') + '</button>';
+  openSheet(ya ? 'Valoración e ideas' : 'Terminaste un libro', body, sh => {
     const paint = () => {
       $$('#cVal button', sh).forEach(x => x.classList.toggle('on', +x.dataset.n <= st.val));
       $$('#cImp button', sh).forEach(x => x.classList.toggle('on', +x.dataset.n === st.imp));
@@ -751,9 +760,11 @@ function sheetCierre(id, fecha) {
     });
     $('#cSave', sh).addEventListener('click', () => {
       before();
-      const f = $('#cFin', sh).value || today(), wasPlan = b.plan;
-      Object.assign(b, { estado: 'Leído', fin: f, anio_leido: +f.slice(0, 4), valoracion: st.val || '', impacto_real: st.imp || '', releer: st.rel, plan: '', orden: '' });
-      putBook(b);
+      const f = ya ? calHoy() : $('#cFin', sh).value || calHoy(), wasPlan = b.plan;
+      Object.assign(b, { estado: 'Leído', fin: ya ? b.fin : f, anio_leido: ya ? b.anio_leido : +f.slice(0, 4), valoracion: st.val || '', impacto_real: st.imp || '', releer: st.rel, plan: '', orden: '' });
+      if (!ya) marcar(b.id, '');
+      const v0 = String(+b.anio_leido || (haceMucho(b) ? 'antes' : ''));
+      if (ya && $('#cA', sh).value !== v0) ponerAnio(b, $('#cA', sh).value, true); else putBook(b);
       const idea = $('#cIdea', sh).value.trim(), acc = $('#cAcc', sh).value.trim(), fr = $('#cFr', sh).value.trim();
       if (idea || acc || fr) S.aprs.push({ id: uid('A'), fecha: f, libro_id: b.id, titulo: b.titulo, idea, accion: acc, frase: fr, aplicada: '' });
       if (ui.timer && ui.timer.id === b.id) ui.timer = null;
@@ -763,7 +774,7 @@ function sheetCierre(id, fecha) {
         openSheet('¿Qué sigue?', '<p>Según tu plan, el siguiente es:</p><div class="card"><div class="bk-t">' + esc(nx.titulo) + '</div><div class="bk-a">' + esc(nx.autor) + (nx.estado === 'Por comprar' ? ' · por comprar' : '') + '</div></div>' +
           (nx.estado === 'Por comprar' ? '<p class="small muted">Está por comprar: márcalo como comprado desde su ficha cuando lo tengas.</p>' : '<button class="btn w" data-a="empezar" data-id="' + esc(nx.id) + '" data-plan="' + esc(wasPlan) + '">Empezar «' + esc(nx.titulo) + '»</button>') +
           '<button class="btn s w" style="margin-top:10px" data-a="close">Después</button>');
-      } else toast('Cierre guardado. ¡Bien leído!');
+      } else toast(ya ? 'Guardado' : 'Cierre guardado. ¡Bien leído!');
     });
     paint();
   });
@@ -790,13 +801,13 @@ function sheetFicha(id) {
   if (b.plan === 'Velador') acts.push('<button class="btn" data-a="log" data-id="' + esc(id) + '">' + ICON.pen + 'Anotar un pasaje</button>', '<button class="btn s" data-a="velador-off" data-id="' + esc(id) + '">Sacar del velador</button>');
   else if (b.estado === 'Leyendo') acts.push('<button class="btn" data-a="log" data-id="' + esc(id) + '">' + ICON.pen + 'Anotar</button>', '<button class="btn s" data-a="cierre" data-id="' + esc(id) + '">Terminé</button>', '<button class="btn s" data-a="sim" data-id="' + esc(id) + '">¿Cuándo lo termino?</button>', '<button class="btn s" data-a="pausar" data-id="' + esc(id) + '">Pausar</button>');
   else if (b.estado === 'Por comprar') acts.push('<button class="btn" data-a="comprado" data-id="' + esc(id) + '" data-f="Kindle">Lo compré en Kindle</button>', '<button class="btn s" data-a="comprado" data-id="' + esc(id) + '" data-f="Físico">En papel</button>');
-  else if (b.estado === 'Leído') acts.push('<button class="btn s" data-a="cierre" data-id="' + esc(id) + '">' + (b.valoracion ? 'Editar cierre' : 'Hacer el cierre') + '</button>');
+  else if (b.estado === 'Leído') acts.push('<button class="btn s" data-a="cierre" data-id="' + esc(id) + '">' + 'Valoración e ideas</button>');
   else acts.push('<button class="btn" data-a="empezar" data-id="' + esc(id) + '">Empezar</button>');
   if (b.estado !== 'Leído' && b.plan !== 'Velador' && b.estado !== 'Leyendo') acts.push(b.plan === 'Siguiente' ? '<button class="btn s" data-a="cola-quitar" data-id="' + esc(id) + '">Quitar de la cola</button>' : (b.estado !== 'Leyendo' ? '<button class="btn s" data-a="cola-add" data-id="' + esc(id) + '">A la cola</button>' : ''));
   if (b.estado === 'Leyendo' || b.estado === 'Pausado') acts.push('<button class="btn s" data-a="estado" data-v="Abandonado" data-id="' + esc(id) + '">Abandonar</button>');
   const ideas = S.aprs.filter(a => a.libro_id === id);
-  const kv = [['Año', b.anio], ['Leído en', b.anio_leido], ['Inicio', b.inicio && fCorto(b.inicio) + ' ' + b.inicio.slice(0, 4)], ['Término', b.fin && fCorto(b.fin) + ' ' + b.fin.slice(0, 4)], ['Valoración', b.valoracion && '★'.repeat(+b.valoracion)], ['Impacto real', b.impacto_real && b.impacto_real + '/10'], ['Releer', b.releer], ['Prioridad', b.prioridad], ['Impacto esperado', b.impacto], ['Perfil', b.perfil], ['Top 10 universal', b.canon && '#' + b.canon]].filter(x => x[1]);
-  const body = '<div class="bk-a" style="margin-top:-4px">' + esc(b.autor) + '</div><p style="margin:10px 0">' + tags + '</p>' + prog +
+  const kv = [['Publicado', b.anio],  ['Inicio', b.inicio && fCorto(b.inicio) + ' ' + b.inicio.slice(0, 4)], ['Término', b.fin && fCorto(b.fin) + ' ' + b.fin.slice(0, 4)], ['Valoración', b.valoracion && '★'.repeat(+b.valoracion)], ['Impacto real', b.impacto_real && b.impacto_real + '/10'], ['Releer', b.releer], ['Prioridad', b.prioridad], ['Impacto esperado', b.impacto], ['Perfil', b.perfil], ['Top 10 universal', b.canon && '#' + b.canon]].filter(x => x[1]);
+  const body = '<div class="bk-a" style="margin-top:-4px">' + esc(b.autor) + '</div><p style="margin:10px 0">' + tags + '</p>' + (b.estado === 'Leído' ? cuando(b) : '') + prog +
     '<div class="acts">' + acts.join('') + '</div>' +
     (b.analisis ? '<p class="insight" style="margin-top:16px">' + esc(b.analisis) + '</p>' : '') +
     (b.comentario ? '<p class="small" style="color:var(--ink2)">' + esc(b.comentario) + '</p>' : '') +
@@ -808,36 +819,6 @@ function sheetFicha(id) {
 }
 
 /* ---- editar / nuevo libro ---- */
-function sheetBook(id) {
-  const b = id ? clone(book(id)) : { id: uid('L'), titulo: '', autor: '', anio: '', estado: 'Pendiente', formato: 'Físico', propietario: 'Mío', categoria: '', subcategoria: '', prioridad: 'Media', impacto: 'Medio', perfil: '', plan: '', orden: '', matriz: '', canon: '', paginas: '', inicio: '', fin: '', anio_leido: '', valoracion: '', impacto_real: '', releer: '', comentario: '', analisis: '' };
-  const F = (k, l, input) => '<div class="f"><label for="e_' + k + '">' + l + '</label>' + input + '</div>';
-  const inp = (k, type = 'text', extra = '') => '<input id="e_' + k + '" type="' + type + '" value="' + esc(b[k]) + '" ' + extra + '>';
-  const sel = (k, arr, blank) => '<select id="e_' + k + '">' + opt(arr, b[k], blank) + '</select>';
-  const body = F('titulo', 'Título', inp('titulo')) + F('autor', 'Autor', inp('autor')) +
-    '<div class="two">' + F('estado', 'Estado', sel('estado', ESTADOS)) + F('formato', 'Formato', sel('formato', FORMATOS, '—')) + '</div>' +
-    '<div class="two">' + F('categoria', 'Categoría', sel('categoria', CATS, '—')) + F('paginas', 'Última página del texto', inp('paginas', 'number', 'inputmode="numeric"')) + '</div>' +
-    '<div class="two">' + F('plan', 'Plan', sel('plan', ['Principal', 'Secundario', 'Velador', 'Siguiente'], 'Ninguno')) + F('prioridad', 'Prioridad', sel('prioridad', ['Alta', 'Media', 'Baja'], '—')) + '</div>' +
-    '<div class="two">' + F('propietario', 'Propietario', sel('propietario', PROPS, '—')) + F('anio', 'Año de publicación', inp('anio')) + '</div>' +
-    '<div class="two">' + F('inicio', 'Inicio', inp('inicio', 'date')) + F('fin', 'Término', inp('fin', 'date')) + '</div>' +
-    '<div class="two">' + F('matriz', 'Matriz', sel('matriz', ['Leer ya', 'Planificar', 'Opcional', 'Saltar'], '—')) + F('subcategoria', 'Subcategoría', inp('subcategoria')) + '</div>' +
-    F('comentario', 'Tu comentario', '<textarea id="e_comentario">' + esc(b.comentario) + '</textarea>') +
-    '<button class="btn w" id="eSave">Guardar</button>' + (id ? '<button class="link danger" id="eDel" style="display:block;margin:10px auto 0">Eliminar este libro</button><div id="eConf"></div>' : '');
-  openSheet(id ? 'Editar libro' : 'Nuevo libro', body, sh => {
-    $('#eSave', sh).addEventListener('click', () => {
-      const keys = ['titulo', 'autor', 'estado', 'formato', 'categoria', 'paginas', 'plan', 'prioridad', 'propietario', 'anio', 'inicio', 'fin', 'matriz', 'subcategoria', 'comentario'];
-      keys.forEach(k => { const v = $('#e_' + k, sh).value; b[k] = (k === 'paginas') ? (v === '' ? '' : +v) : v.trim(); });
-      if (!b.titulo) { toast('Falta el título'); return; }
-      if (b.estado === 'Leído' && b.fin && !b.anio_leido) b.anio_leido = +b.fin.slice(0, 4);
-      if (b.plan === 'Siguiente' && !b.orden) b.orden = Math.max(0, ...cola().map(x => +x.orden || 0)) + 1;
-      if (b.plan !== 'Siguiente') b.orden = '';
-      before(); putBook(b); closeSheet(); save(); toast(id ? 'Libro actualizado' : 'Libro agregado', true);
-    });
-    if (id) $('#eDel', sh).addEventListener('click', () => {
-      $('#eConf', sh).innerHTML = '<p class="small">Se borra de la planilla. Sus sesiones quedan en el registro con su título.</p><button class="btn w" style="background:#B2332B;color:#fff" id="eDel2">Sí, eliminar</button>';
-      $('#eDel2', sh).addEventListener('click', () => { before(); S.libros = S.libros.filter(x => x.id !== id); closeSheet(); save(); toast('Libro eliminado', true); });
-    });
-  });
-}
 
 /* ---- idea ---- */
 function sheetIdea(id) {
@@ -955,7 +936,7 @@ function flush(force) {
     applyServer(j.data);
     const n = sent.filter(o => o.t !== 'ses').length, log = (sync.log || []).slice(0, 9);
     if (n) log.unshift({ at: Date.now(), n: n - falta.length, r: Object.values(ult).length - falta.length });
-    sync = { at: Date.now(), err: falta.length ? 'verificacion' : null, log, v: j.v || 2, url: j.url || '', filas: hay.size }; lastPull = Date.now();
+    sync = { at: Date.now(), err: falta.length ? 'verificacion' : null, log, v: j.v || 2, url: j.url || '', filas: hay.size }; lastPull = Date.now(); if (!sync.err) migrarAnios();
   }).catch(e => { sync.err = String(e.message || e); })
     .finally(() => { busy = false; persist(); renderAll(); if (queue.length && !sync.err) flush(); });
 }
@@ -1413,28 +1394,14 @@ function sheetRec(modo) {
     '<p class="note">Se calcula con tu cola, prioridad, valoraciones, lo último que leíste y el largo de tus sesiones. «No por ahora» lo oculta 60 días.' + (S.libros.filter(b => b.estado === 'Leído' && !+b.valoracion).length > 5 ? ' Mientras más libros valores, mejor acierta: <button class="link" data-a="al-dia" data-m="val">valorar mis leídos</button>' : '') + '</p>');
 }
 
-/* ================= poner al día: valorar y fechar leídos ================= */
-function sheetAlDia(modo) {
-  const falta = modo === 'anio' ? S.libros.filter(b => b.estado === 'Leído' && !+b.anio_leido) : S.libros.filter(b => b.estado === 'Leído' && !+b.valoracion);
-  falta.sort((a, b) => (+b.anio_leido || 0) - (+a.anio_leido || 0) || a.titulo.localeCompare(b.titulo, 'es'));
-  const cam = {}, y = +today().slice(0, 4);
-  onClose = null;
-  openSheet(modo === 'anio' ? 'Año de lectura' : 'Valora tus leídos', '<p class="muted" style="margin-top:0">' + (modo === 'anio' ? 'Aproximado sirve. Si no lo recuerdas, déjalo así.' : 'Solo los que recuerdes. Una estrella: no lo recomendarías; cinco: te cambió algo.') + '</p>' +
-    (falta.length ? falta.map(b => '<div class="rate" data-r="' + esc(b.id) + '"><span>' + esc(b.titulo) + '<br><small class="muted">' + esc(b.autor) + (b.anio_leido ? ' · ' + b.anio_leido : '') + '</small></span>' + (modo === 'anio' ? '<select aria-label="Año de ' + esc(b.titulo) + '"><option value="">—</option>' + Array.from({ length: 16 }, (_, i) => '<option>' + (y - i) + '</option>').join('') + '</select>' : '<div class="starpick">' + [1, 2, 3, 4, 5].map(n => '<button data-n="' + n + '" aria-label="' + n + ' estrellas">★</button>').join('') + '</div>') + '</div>').join('') : '<div class="empty">Todo al día.</div>') +
-    '<div class="savebar"><button class="btn w" data-a="close">Listo</button></div>', sh => {
-    sh.addEventListener('click', e => { const x = e.target.closest('.starpick button'); if (!x) return; const r = x.closest('.rate'); cam[r.dataset.r] = +x.dataset.n; $$('button', r).forEach(z => z.classList.toggle('on', +z.dataset.n <= +x.dataset.n)); });
-    sh.addEventListener('change', e => { const r = e.target.closest('.rate'); if (r) cam[r.dataset.r] = +e.target.value || ''; });
-    onClose = () => { const ids = Object.keys(cam).filter(k => cam[k]); if (!ids.length) return; undoFn = null; before(); ids.forEach(k => { const b = book(k); b[modo === 'anio' ? 'anio_leido' : 'valoracion'] = cam[k]; putBook(b); }); save(); toast(plu(ids.length, 'libro actualizado', 'libros actualizados'), true); };
-  });
-}
 function estadoDatos() {
-  const ult = IX.regs.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0)).pop(), enc = S.libros.filter(b => b.estado === 'Leyendo'), sp = enc.filter(b => !+b.paginas), sv = S.libros.filter(b => b.estado === 'Leído' && !+b.valoracion).length, sa = S.libros.filter(b => b.estado === 'Leído' && !+b.anio_leido).length, rv = S.regs.filter(revisar).length;
+  const ult = IX.regs.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0)).pop(), enc = S.libros.filter(b => b.estado === 'Leyendo'), sp = enc.filter(b => !+b.paginas), sv = S.libros.filter(b => b.estado === 'Leído' && !+b.valoracion).length, sa = S.libros.filter(sinAnio).length, nAp = S.libros.filter(esAprox).length, rv = S.regs.filter(revisar).length;
   const f = (ok, t, d, a, l, x) => '<button class="est" data-a="' + a + '"' + (x || '') + '><i class="' + (ok ? '' : 'w') + '"></i><span>' + t + '<small>' + d + '</small></span><em>' + (ok ? '' : l) + '</em></button>';
   return f(PREV || (conn && !sync.err && !queue.length), 'Conexión con la planilla', PREV ? 'vista previa, sin conexión' : !conn ? 'sin conectar' : sync.err ? esc(errText(sync.err)) : queue.length ? queue.length + ' por enviar' : 'al día · ' + S.regs.length + ' sesiones en la planilla', 'sync', 'Reintentar') +
     f(true, 'Última sesión anotada', ult ? esc(cap(diaRel(diaDe(ult)))) + (ult.hora ? ', ' + esc(ult.hora) : '') + ' · ' + esc((book(ult.libro_id) || ult).titulo) + (enviada(ult.id) && !PREV ? ' · en la planilla' : '') : 'ninguna', 'ver-ses', '') +
     f(!rv, 'Sesiones por revisar', rv ? rv + ' sin páginas o con minutos raros' : 'ninguna', 'ver-ses', 'Ver', rv ? ' data-m="rev"' : '') +
     f(!sp.length, 'Libros en curso con total de páginas', sp.length ? 'falta en ' + sp.length : 'todos', sp.length ? 'fin-texto' : 'ver-ses', 'Completar', sp.length ? ' data-id="' + esc(sp[0].id) + '"' : '') +
-    f(sv <= 5, 'Leídos sin valorar', sv ? sv + ' libros' : 'ninguno', 'al-dia', 'Valorar', ' data-m="val"') + f(!sa, 'Leídos sin año', sa ? sa + ' libros' : 'ninguno', 'al-dia', 'Completar', ' data-m="anio"');
+    f(sv <= 5, 'Valoración de tus leídos', sv ? 'falta en ' + sv : 'completa', 'al-dia', 'Valorar', ' data-m="val"') + f(!sa, 'Año de tus leídos', sa ? 'falta en ' + sa : 'completo' + (nAp ? ', ' + nAp + ' aproximados' : ''), 'al-dia', 'Completar', ' data-m="anio"');
 }
 
 /* ================= Progreso ================= */
@@ -1545,10 +1512,10 @@ function vResumen() {
   let meses = ''; for (let d = pd(g0.slice(0, 7) + '-01'); iso(d) <= t; d.setMonth(d.getMonth() + 1)) { const x = iso(d) < g0 ? 0 : days(g0, iso(d)) / gT * 100; if (x < 92 && !(x > 0 && x < 9)) meses += '<span style="left:' + x + '%">' + MESC[d.getMonth()] + '</span>'; }
   const gant = gb.length ? '<div class="blk" style="padding-top:4px"><h3>Tus libros en el tiempo ' + qm('tiempo') + '</h3><div class="gt">' + gb.map(x => '<button data-a="ficha" data-id="' + esc(x.b.id) + '"><span class="gl"><b>' + esc(x.b.titulo) + '</b><span>' + plu(days(x.a, x.z) + 1, 'día', 'días') + ' · ' + x.p + ' págs.</span></span><span class="gb" style="display:block"><i class="' + (x.go ? 'go' : '') + '" style="left:' + Math.max(0, days(g0, x.a) / gT * 100) + '%;width:' + Math.max(1, (days(x.a, x.z) + 1) / gT * 100) + '%"></i></span></button>').join('') + '<div class="gx">' + meses + '</div></div></div>' : '';
   const ys = {}; S.libros.forEach(b => { if (b.estado === 'Leído' && +b.anio_leido) ys[b.anio_leido] = (ys[b.anio_leido] || 0) + 1; });
-  const y1 = +t.slice(0, 4), y0 = Math.min(...Object.keys(ys).map(Number), y1), meta = +S.cfg.meta_libros_anio || 0, yb = []; for (let y = y0; y <= y1; y++) yb.push({ y, n: ys[y] || 0 });
-  const ymx = Math.max(1, meta, ...yb.map(x => x.n)), sinA = S.libros.filter(b => b.estado === 'Leído' && !+b.anio_leido).length;
+  const y1 = +t.slice(0, 4), y0 = Math.max(y1 - 7, Math.min(...Object.keys(ys).map(Number), y1)), viejos = Object.keys(ys).filter(y => +y < y0).reduce((a, y) => a + ys[y], 0) + S.libros.filter(b => b.estado === 'Leído' && haceMucho(b)).length, meta = +S.cfg.meta_libros_anio || 0, yb = []; for (let y = y0; y <= y1; y++) yb.push({ y, n: ys[y] || 0, ap: S.libros.filter(b => b.estado === 'Leído' && +b.anio_leido === y && esAprox(b)).length });
+  const ymx = Math.max(1, meta, ...yb.map(x => x.n)), sinA = S.libros.filter(sinAnio).length, nAp = yb.reduce((a, x) => a + x.ap, 0);
   const porA = '<div class="blk"><h3>Libros terminados por año</h3><div class="cols" style="height:130px">' + (meta ? '<div class="goal" style="bottom:' + (meta / ymx * 100 * 112 / 130) + '%"><span>meta orientativa ' + meta + '</span></div>' : '') +
-    yb.map(x => '<button data-a="year" data-y="' + x.y + '" aria-label="' + x.y + ': ' + x.n + ' libros" class="' + (x.n ? '' : 'z') + (x.y === y1 ? ' today' : '') + '"><span class="small num" style="margin-bottom:2px">' + x.n + '</span><i style="height:' + (x.n / ymx * 100) + '%"></i></button>').join('') + '</div><div class="xl">' + yb.map(x => '<span>' + x.y + '</span>').join('') + '</div><div class="detail" id="yearDetail">Toca un año para ver sus libros.' + (sinA ? ' <button class="link" data-a="al-dia" data-m="anio">Hay ' + sinA + ' sin año</button>' : '') + '</div></div>';
+    yb.map(x => '<button data-a="year" data-y="' + x.y + '" aria-label="' + x.y + ': ' + x.n + ' libros" class="' + (x.n ? '' : 'z') + (x.y === y1 ? ' today' : '') + '"><span class="small num" style="margin-bottom:2px">' + x.n + '</span><i style="height:' + (x.n / ymx * 100) + '%;' + (x.ap ? 'background:linear-gradient(to bottom,var(--bar-dim) ' + x.ap / x.n * 100 + '%,var(--bar) 0)' : '') + '"></i></button>').join('') + '</div><div class="xl">' + yb.map(x => '<span>' + (yb.length > 9 && x.y % 2 !== y1 % 2 ? '' : yb.length > 9 ? '’' + String(x.y).slice(2) : x.y) + '</span>').join('') + '</div><div class="detail" id="yearDetail">' + (nAp ? '<span class="legend" style="margin-top:0"><i style="background:var(--bar-dim)"></i>año aproximado</span>' : '') + 'Toca un año para ver sus libros.' + (viejos ? ' Antes de ' + y0 + ': ' + viejos + '.' : '') + (sinA ? ' Hay ' + sinA + ' sin año.' : '') + '<br><button class="link" data-a="al-dia" data-m="anio">Corregir años</button>' + '</div></div>';
   const cnt = e => S.libros.filter(b => b.estado === e).length, casa = cnt('Pendiente') + cnt('Pausado'), full = yb.filter(x => x.y < y1 && x.y >= y1 - 3 && x.n), ritmoA = (full.reduce((a, x) => a + x.n, 0) + (ys[y1] || 0)) / (full.length + 1);
   const cola2 = '<div class="blk"><h3>Tu biblioteca<small>' + S.libros.length + ' libros</small></h3>' + (ritmoA ? '<p style="margin-top:0">Tienes <b>' + casa + ' libros</b> en casa sin leer o a medias. A tu promedio de ' + n1(ritmoA) + ' al año, son unos <b>' + Math.round(casa / ritmoA) + ' años</b> de lectura.</p>' : '') + ESTADOS.map(e => hbar(e, cnt(e) / S.libros.length, cnt(e))).join('') + '</div><div class="blk"><h3>Leído por categoría<small>de los que tienes</small></h3>' +
     CATS.map(c => { const all = S.libros.filter(b => b.categoria === c && b.estado !== 'Por comprar' && b.estado !== 'Muestra gratuita'), r = all.filter(b => b.estado === 'Leído').length; return all.length ? hbar(c, r / all.length, r + ' de ' + all.length) : ''; }).join('') + '</div>';
@@ -1623,7 +1590,7 @@ function tarjetas(p) {
   const ap = S.aprs.filter(x => esA ? String(x.fecha).slice(0, 4) === p : String(x.fecha).slice(0, 7) === p);
   if (ap.length) { const x = ap.filter(z => z.accion).slice(-1)[0] || ap[0], si = ap.filter(z => z.aplicada === 'Sí').length; C.push(wr(2, 'Lo que te quedó', '<b class="wr-big">' + plu(ap.length, 'idea', 'ideas') + '</b><p class="wr-q">' + esc(x.accion || x.idea) + '</p><p class="wr-n">' + esc(x.titulo) + '. ' + (si ? si + ' de ' + ap.length + ' ya aplicadas.' : 'Aún no marcas ninguna como aplicada.') + '</p>')); }
   // 12 año contra año
-  if (esA) { const ys = {}; S.libros.forEach(x => { if (x.estado === 'Leído' && +x.anio_leido) ys[x.anio_leido] = (ys[x.anio_leido] || 0) + 1; }); const K = Object.keys(ys).sort(), mx = Math.max(...Object.values(ys)); if (K.length > 1) C.push(wr(8, 'Año contra año', '<div class="wr-bars">' + K.map(y => '<div class="wr-bar" style="grid-template-columns:48px minmax(0,1fr) auto"><span>' + (y === p ? '<b>' + y + '</b>' : y) + '</span><i><em style="width:' + ys[y] / mx * 100 + '%;' + (y === p ? 'background:#F6D64A' : '') + '"></em></i><b>' + ys[y] + '</b></div>').join('') + '</div><p class="wr-n">Libros con año registrado.</p>')); }
+  if (esA) { const ys = {}; S.libros.forEach(x => { if (x.estado === 'Leído' && +x.anio_leido) ys[x.anio_leido] = (ys[x.anio_leido] || 0) + 1; }); const K = Object.keys(ys).sort(), mx = Math.max(...Object.values(ys)); if (K.length > 1) C.push(wr(8, 'Año contra año', '<div class="wr-bars">' + K.map(y => '<div class="wr-bar" style="grid-template-columns:48px minmax(0,1fr) auto"><span>' + (y === p ? '<b>' + y + '</b>' : y) + '</span><i><em style="width:' + ys[y] / mx * 100 + '%;' + (y === p ? 'background:#F6D64A' : '') + '"></em></i><b>' + ys[y] + '</b></div>').join('') + '</div><p class="wr-n">Algunos años son aproximados. Tus hábitos se miden aparte, desde el ' + fCorto(IX.first) + ' de ' + IX.first.slice(0, 4) + '.</p>')); }
   // 13 lo que viene
   if (ab || (esA && +p === +t.slice(0, 4) - 1)) { const c = cola().slice(0, 3); if (c.length) C.push(wr(6, 'Lo que viene', '<ol class="wr-top">' + c.map((x, i) => '<li><span>' + esc(x.titulo) + '</span><b style="color:#fff">' + (x.estado === 'Por comprar' ? 'por comprar' : 'n.º ' + (i + 1)) + '</b></li>').join('') + '</ol>')); }
   return C;
@@ -1705,6 +1672,101 @@ function atajo(h) {
   return true;
 }
 
+/* ================= año de lectura: exacto, aproximado o «hace mucho» ================= */
+// La marca vive en Config (anios_aprox, anios_antes): lista de ids separados por coma. No agrega columnas a la planilla.
+const marcas = k => new Set(String(S.cfg[k] || '').split(',').filter(Boolean));
+const esAprox = b => !!+b.anio_leido && marcas('anios_aprox').has(b.id);
+const haceMucho = b => !+b.anio_leido && marcas('anios_antes').has(b.id);
+function marcar(id, modo) { // 'exacto' | 'aprox' | 'antes' | ''
+  const a = marcas('anios_aprox'), z = marcas('anios_antes'); a.delete(id); z.delete(id); if (modo === 'aprox') a.add(id); if (modo === 'antes') z.add(id);
+  S.cfg = Object.assign({}, S.cfg, { anios_aprox: [...a].join(','), anios_antes: [...z].join(',') });
+}
+const anioTxt = b => +b.anio_leido ? (esAprox(b) ? 'cerca de ' : '') + b.anio_leido : haceMucho(b) ? 'hace mucho' : '';
+const sinAnio = b => b.estado === 'Leído' && !+b.anio_leido && !haceMucho(b);
+function optAnios(b) {
+  const y = +calHoy().slice(0, 4), v = +b.anio_leido || (haceMucho(b) ? 'antes' : '');
+  let L = Array.from({ length: 26 }, (_, i) => y - i); if (+v && !L.includes(+v)) L.push(+v);
+  return (v === '' ? '<option value="" selected>Elegir…</option>' : '') + '<option value="antes"' + (v === 'antes' ? ' selected' : '') + '>Hace mucho</option>' + L.map(x => '<option value="' + x + '"' + (x === +v ? ' selected' : '') + '>' + x + '</option>').join('');
+}
+// Cambia el año de un leído. Una fecha exacta de otro año deja de valer.
+function ponerAnio(b, v, aprox) {
+  b.anio_leido = +v || ''; if (b.fin && (!+v || +String(b.fin).slice(0, 4) !== +v)) b.fin = '';
+  marcar(b.id, v === 'antes' ? 'antes' : +v && aprox && !b.fin ? 'aprox' : ''); putBook(b);
+}
+// Un toque guarda: «Hace mucho» o el año. La fecha exacta queda aparte, para quien la recuerde.
+function sheetAnio(id) {
+  const b = book(id); if (!b) return;
+  const y = +calHoy().slice(0, 4), v = +b.anio_leido, L = Array.from({ length: 28 }, (_, i) => y - i); if (v && !L.includes(v)) L.push(v);
+  openSheet('¿Cuándo lo leíste?', '<p class="muted" style="margin-top:0">' + esc(b.titulo) + '. Toca una opción y queda guardada.</p>' +
+    '<button class="btn w' + (haceMucho(b) ? '' : ' s') + '" data-y="antes">Hace mucho, no recuerdo el año</button>' +
+    '<label class="row" style="gap:10px;min-height:44px;margin-top:10px"><input type="checkbox" id="yP" style="width:22px;height:22px;accent-color:var(--cloth)"' + (esAprox(b) || !v ? ' checked' : '') + '> <span>El año es aproximado</span></label>' +
+    '<div class="anios">' + L.map(x => '<button data-y="' + x + '"' + (x === v ? ' class="on" aria-current="true"' : '') + '>' + x + '</button>').join('') + '</div>' +
+    '<details class="mas" style="margin-top:14px"' + (b.fin ? ' open' : '') + '><summary>Sé la fecha exacta <span>opcional</span></summary><div class="f"><label for="yF">Fecha en que lo terminé</label><input id="yF" type="date" max="' + calHoy() + '" value="' + esc(b.fin) + '"></div><button class="btn s w" id="yOk">Guardar fecha</button></details>', sh => {
+    const fin = f => { before(); f(); closeSheet(); save(); toast('Guardado: leído ' + (haceMucho(b) ? 'hace mucho' : b.fin ? 'el ' + fCorto(b.fin) + ' ' + b.anio_leido : esAprox(b) ? 'cerca de ' + b.anio_leido : 'en ' + b.anio_leido), true); };
+    sh.addEventListener('click', e => { const x = e.target.closest('[data-y]'); if (x) fin(() => ponerAnio(b, x.dataset.y, $('#yP', sh).checked)); });
+    $('#yOk', sh).addEventListener('click', () => { const f = $('#yF', sh).value; if (!f) { toast('Elige la fecha'); return; } fin(() => { b.fin = f; ponerAnio(b, f.slice(0, 4), false); }); });
+  });
+}
+const cuando = b => '<button class="cuando" data-a="anio-libro" data-id="' + esc(b.id) + '"><span>Lo leí<b>' + (haceMucho(b) ? 'Hace mucho' : b.fin ? fCorto(b.fin) + ' ' + b.fin.slice(0, 4) : +b.anio_leido ? (esAprox(b) ? 'Cerca de ' : 'En ') + b.anio_leido : 'Sin año') + '</b></span><em>Cambiar</em></button>';
+function sheetAlDia(modo) {
+  const an = modo === 'anio', L = S.libros.filter(b => b.estado === 'Leído'), falta = b => an ? sinAnio(b) : !+b.valoracion;
+  L.sort((a, b) => (falta(b) ? 1 : 0) - (falta(a) ? 1 : 0) || (+b.anio_leido || 0) - (+a.anio_leido || 0) || a.titulo.localeCompare(b.titulo, 'es'));
+  const cam = {}, n = L.filter(falta).length;
+  onClose = null;
+  openSheet(an ? 'Año de lectura' : 'Valora tus leídos', '<p class="muted" style="margin-top:0">' + (an ? 'Es el año en que lo leíste, no el de la edición. Lo que cambies aquí queda como aproximado; para una fecha exacta, entra a la ficha del libro.' : 'Lo que recuerdes que te dejó. Si no lo recuerdas, mejor sin estrellas: toca la misma estrella para quitarlas.') + (n ? ' Faltan ' + n + ', están primero.' : ' Están todos; puedes corregir cualquiera.') + '</p>' +
+    L.map(b => '<div class="rate" data-r="' + esc(b.id) + '"><span>' + esc(b.titulo) + '<br><small class="muted">' + esc(b.autor) + (anioTxt(b) ? ' · ' + anioTxt(b) : '') + '</small></span>' + (an ? '<select aria-label="Año en que leíste ' + esc(b.titulo) + '">' + optAnios(b) + '</select>' : '<div class="starpick">' + [1, 2, 3, 4, 5].map(x => '<button data-n="' + x + '" class="' + (x <= +b.valoracion ? 'on' : '') + '" aria-label="' + x + ' estrellas">★</button>').join('') + '</div>') + '</div>').join('') +
+    '<div class="savebar"><button class="btn w" data-a="close">Listo</button></div>', sh => {
+    sh.addEventListener('click', e => { const x = e.target.closest('.starpick button'); if (!x) return; const r = x.closest('.rate'), k = r.dataset.r, act = k in cam ? cam[k] : +book(k).valoracion || 0, v = act === +x.dataset.n ? 0 : +x.dataset.n; cam[k] = v; $$('button', r).forEach(z => z.classList.toggle('on', +z.dataset.n <= v)); });
+    sh.addEventListener('change', e => { const r = e.target.closest('.rate'); if (r) cam[r.dataset.r] = e.target.value; });
+    onClose = () => {
+      const ids = Object.keys(cam).filter(k => { const b = book(k); return b && (an ? String(cam[k]) !== String(+b.anio_leido || (haceMucho(b) ? 'antes' : '')) : cam[k] !== (+b.valoracion || 0)); }); if (!ids.length) return;
+      before(); ids.forEach(k => { const b = book(k); if (an) ponerAnio(b, cam[k], true); else { b.valoracion = cam[k] || ''; putBook(b); } }); save(); toast(plu(ids.length, 'libro actualizado', 'libros actualizados'), true);
+    };
+  });
+}
+function sheetBook(id) {
+  const b = id ? clone(book(id)) : { id: uid('L'), titulo: '', autor: '', anio: '', estado: 'Pendiente', formato: 'Físico', propietario: 'Mío', categoria: '', subcategoria: '', prioridad: 'Media', impacto: 'Medio', perfil: '', plan: '', orden: '', matriz: '', canon: '', paginas: '', inicio: '', fin: '', anio_leido: '', valoracion: '', impacto_real: '', releer: '', comentario: '', analisis: '' };
+  const F = (k, l, input) => '<div class="f"><label for="e_' + k + '">' + l + '</label>' + input + '</div>';
+  const inp = (k, type = 'text', extra = '') => '<input id="e_' + k + '" type="' + type + '" value="' + esc(b[k]) + '" ' + extra + '>';
+  const sel = (k, arr, blank) => '<select id="e_' + k + '">' + opt(arr, b[k], blank) + '</select>';
+  const body = F('titulo', 'Título', inp('titulo')) + F('autor', 'Autor', inp('autor')) +
+    '<div class="two">' + F('estado', 'Estado', sel('estado', ESTADOS)) + F('formato', 'Formato', sel('formato', FORMATOS, '—')) + '</div>' +
+    '<div class="card" id="eLei"><b>Tu lectura</b><div class="two">' + F('anio_leido', 'Año en que lo leí', '<select id="e_anio_leido">' + optAnios(b) + '</select>') + F('fin', 'Fecha exacta', inp('fin', 'date', 'max="' + calHoy() + '"')) + '</div>' +
+    '<label class="row" id="eApL" style="gap:10px;min-height:44px"><input type="checkbox" id="eAp" style="width:22px;height:22px;accent-color:var(--cloth)"' + (esAprox(b) || !+b.anio_leido ? ' checked' : '') + '> <span>El año es aproximado</span></label><p class="hint" style="margin:0">La fecha exacta es opcional.</p></div>' +
+    '<div class="two" id="eCur">' + F('inicio', 'Lo empecé el', inp('inicio', 'date')) + F('paginas', 'Última página del texto', inp('paginas', 'number', 'inputmode="numeric"')) + '</div>' +
+    '<div class="two">' + F('categoria', 'Categoría', sel('categoria', CATS, '—')) + F('plan', 'Plan', sel('plan', ['Principal', 'Secundario', 'Velador', 'Siguiente'], 'Ninguno')) + '</div>' +
+    F('comentario', 'Tu comentario', '<textarea id="e_comentario">' + esc(b.comentario) + '</textarea>') +
+    '<details class="mas"><summary>Datos del libro <span>edición, prioridad, dueño</span></summary><div class="two">' + F('anio', 'Año de publicación', inp('anio')) + F('subcategoria', 'Subcategoría', inp('subcategoria')) + '</div>' +
+    '<div class="two">' + F('prioridad', 'Prioridad', sel('prioridad', ['Alta', 'Media', 'Baja'], '—')) + F('matriz', 'Matriz', sel('matriz', ['Leer ya', 'Planificar', 'Opcional', 'Saltar'], '—')) + '</div>' + F('propietario', 'Propietario', sel('propietario', PROPS, '—')) + '</details>' +
+    '<button class="btn w" id="eSave">Guardar</button>' + (id ? '<button class="link danger" id="eDel" style="display:block;margin:10px auto 0">Eliminar este libro</button><div id="eConf"></div>' : '');
+  openSheet(id ? 'Editar libro' : 'Nuevo libro', body, sh => {
+    const A = $('#e_anio_leido', sh), D = $('#e_fin', sh), E = $('#e_estado', sh);
+    const pinta = () => { $('#eLei', sh).hidden = E.value !== 'Leído'; $('#eApL', sh).hidden = !+A.value || !!D.value; };
+    D.addEventListener('input', () => { if (D.value) { const y = D.value.slice(0, 4); if (!$$('option', A).some(o => o.value === y)) A.insertAdjacentHTML('beforeend', '<option>' + y + '</option>'); A.value = y; } pinta(); });
+    A.addEventListener('change', () => { if (D.value && D.value.slice(0, 4) !== A.value) D.value = ''; pinta(); });
+    E.addEventListener('change', pinta); pinta();
+    $('#eSave', sh).addEventListener('click', () => {
+      ['titulo', 'autor', 'estado', 'formato', 'categoria', 'paginas', 'plan', 'prioridad', 'propietario', 'anio', 'inicio', 'matriz', 'subcategoria', 'comentario'].forEach(k => { const v = $('#e_' + k, sh).value; b[k] = (k === 'paginas') ? (v === '' ? '' : +v) : v.trim(); });
+      if (!b.titulo) { toast('Falta el título'); return; }
+      if (b.plan === 'Siguiente' && !b.orden) b.orden = Math.max(0, ...cola().map(x => +x.orden || 0)) + 1;
+      if (b.plan !== 'Siguiente') b.orden = '';
+      before();
+      if (b.estado === 'Leído') { b.fin = D.value; ponerAnio(b, A.value, $('#eAp', sh).checked); } else putBook(b);
+      closeSheet(); save(); toast(id ? 'Libro actualizado' : 'Libro agregado', true);
+    });
+    if (id) $('#eDel', sh).addEventListener('click', () => {
+      $('#eConf', sh).innerHTML = '<div class="confirm"><p>Se borra de la planilla. Sus sesiones quedan en el registro con su título.</p><button class="btn d w" id="eDel2">Sí, eliminar</button></div>'; $('#eConf', sh).scrollIntoView({ block: 'center' });
+      $('#eDel2', sh).addEventListener('click', () => { before(); S.libros = S.libros.filter(x => x.id !== id); closeSheet(); save(); toast('Libro eliminado', true); });
+    });
+  });
+}
+// Una sola vez: los años completados de memoria el 28-dic-2026 quedan marcados como aproximados.
+function migrarAnios() {
+  if (S.cfg.anios_aprox !== undefined) return;
+  const L = ['L012', 'L014', 'L017', 'L018', 'L022', 'L023', 'L060', 'L061', 'L064', 'L071', 'L076', 'L094'].filter(i => { const b = book(i); return b && +b.anio_leido && !b.fin; });
+  S.cfg = Object.assign({}, S.cfg, { anios_aprox: L.join(','), anios_antes: '' }); save();
+}
+
 /* ================= navegación y acciones ================= */
 function renderView() {
   ({ hoy: renderHoy, libros: renderLibros, progreso: renderProgreso, ideas: renderIdeas })[ui.tab]();
@@ -1736,7 +1798,8 @@ document.addEventListener('click', e => {
     case 'new-book': closeSheet(); sheetBook(); break;
     case 'idea': closeSheet(); sheetIdea(id); break;
     case 'evento': closeSheet(); sheetEvento(id); break;
-    case 'cierre': closeSheet(); sheetCierre(id, (book(id) || {}).fin || today()); break;
+    case 'cierre': closeSheet(); sheetCierre(id, (book(id) || {}).estado === 'Leído' ? (book(id).fin || '') : today()); break;
+    case 'anio-libro': closeSheet(); sheetAnio(id); break;
     case 'ajustes': sheetAjustes(); break;
     case 'mas-libro': sheetBook(); break;
     case 'mas-idea': sheetIdea(); break;
